@@ -898,6 +898,18 @@ function __scrollToField(el){
   }
 }
 
+// Count the first payment handoff per checkout page, including abandoned payments.
+// The Pixel handles matching. Never include form fields in custom event data.
+let paymentInitiatedSent = false;
+function trackPaymentInitiated() {
+  if (paymentInitiatedSent || typeof window.oaiq !== 'function') return;
+  try {
+    window.oaiq('measure', 'custom', { type: 'custom' },
+      { custom_event_name: 'payment_initiated' });
+    paymentInitiatedSent = true;
+  } catch (_) { /* Analytics must never interrupt a payment. */ }
+}
+
 async function checkoutSubmit() {
   var fromProduct   = false;
   const _urlParams = new URLSearchParams(location.search);
@@ -1162,7 +1174,8 @@ async function checkoutSubmit() {
   let targetUrl = stripeUrl;
   if (plan.provider === 'stripe') {
     // stripeUrl already ends with "?" — do not add another or "name" (first param) is dropped
-    window.open(targetUrl + otpParams.toString(), '_blank');
+    const paymentWindow = window.open(targetUrl + otpParams.toString(), '_blank');
+    if (paymentWindow) trackPaymentInitiated();
   }
 }
 
