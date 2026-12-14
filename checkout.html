@@ -479,17 +479,19 @@ title: Checkout
     // Never send checkout form fields or let analytics interrupt payment.
     try {
       const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
-      const hasSelection = modeParam === 'product' && isFromProduct && selections?.payment;
+      const isEntry = !navigation || navigation.type === 'navigate';
       const hasCart = modeParam === 'cart' && Array.isArray(cartItems) && cartItems.length > 0;
-      if (!navigation || navigation.type === 'navigate') {
-        if (hasCart) {
-          window.KommuAds?.checkout(cartItems, currency, 'one-off');
-        } else if (hasSelection && /rent-to-own/i.test(selections.payment)) {
+      const hasPlan = modeParam === 'product' && isFromProduct && /rent-to-own/i.test(selections?.payment);
+      // Preserve the displayed checkout subtotal for payment, even on a reload.
+      if (hasCart || hasPlan) {
+        let lines = cartItems;
+        if (hasPlan) {
           const { deposit, deviceMonthly } = computePricingForSelections(selections);
           const initial = Number(deposit || 0) + Number(deviceMonthly || 0);
-          window.KommuAds?.checkout([{ sku: 'ka2', quantity: 1, prices: { [currency]: initial } }],
-            currency, 'rent-to-own');
+          lines = [{ sku: 'ka2', quantity: 1, prices: { [currency]: initial } }];
         }
+        const planName = hasPlan ? 'rent-to-own' : 'one-off';
+        paymentItems = window.KommuAds?.checkout(lines, currency, planName, isEntry);
       }
     } catch (_) {
       // Pixel may be blocked.
@@ -900,11 +902,12 @@ function __scrollToField(el){
 
 // Count the first payment handoff per checkout page, including abandoned payments.
 // The Pixel handles matching. Never include form fields in custom event data.
+let paymentItems;
 let paymentInitiatedSent = false;
 function trackPaymentInitiated() {
   if (paymentInitiatedSent || typeof window.oaiq !== 'function') return;
   try {
-    window.oaiq('measure', 'custom', { type: 'custom' },
+    window.oaiq('measure', 'custom', { type: 'custom', ...paymentItems },
       { custom_event_name: 'payment_initiated' });
     paymentInitiatedSent = true;
   } catch (_) { /* Analytics must never interrupt a payment. */ }
