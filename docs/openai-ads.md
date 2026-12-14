@@ -6,7 +6,7 @@ The existing pixel sends page_viewed once per page load and contents_viewed on t
 
 - Add one Second Car Kit in MYR, then press +. Expect two items_added events, each with quantity 1 and amount 36000. Decreasing quantity or replacing a configured KA2 does not add an item.
 - Enter checkout with two KA2 units at RM4,999 and four kits at RM360. Expect one checkout_started with amount 1143800 before shipping and later discounts. Each line has a catalogue SKU, product name, unit amount, currency and quantity. The KA2 product name includes the payment plan. Test with the actual browser SDK and check for validation failures before release. Check that reload and history navigation do not repeat it.
-- Rent-to-own uses deposit plus the first instalment, excluding any unrelated accessory cart. Verify against current promotions. No separate form submission event is sent.
+- Rent-to-own uses deposit plus the first instalment, excluding any unrelated accessory cart. Verify against current promotions. The custom event payment_initiated fires once per checkout page after a valid form opens Razorpay or a Stripe checkout window. Verify the custom event name in Event Stream. An invalid form, failed order request or blocked popup should send nothing. Retry on the same page should not duplicate it. This measures a handoff, not confirmed payment. Email matching depends on the pixel’s automatic advanced matching and measurement consent settings.
 - Amounts use minor units. Item additions include only the incremental value. No payment amount is inferred from the success page.
 
 ## Payment service deployment
