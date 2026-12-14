@@ -11,7 +11,8 @@ function orderEvent(provider, id, seconds, amount, currency, metadata, email) {
     source_url: 'https://kommu.ai/checkout/',
     data: { type: 'contents', amount, currency: currency.toUpperCase() }
   };
-  if (metadata.openai_email_opt_in === 'yes' && typeof email === 'string' && email.trim()) {
+  // Respect a previous checkout's explicit no on delayed notifications.
+  if (metadata.openai_email_opt_in !== 'no' && typeof email === 'string' && email.trim()) {
     const hash = createHash('sha256').update(email.trim().toLowerCase()).digest('hex');
     event.user = { emails_sha256: [hash] };
   }

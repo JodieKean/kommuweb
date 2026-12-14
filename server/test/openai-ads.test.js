@@ -12,7 +12,8 @@ test('only confirmed Kommu payments, provider amount and stable retry ID', () =>
   const event = curlecEvent(paid);
   assert.equal(event.type, 'order_created');
   assert.equal(event.data.amount, 499900);
-  assert.equal(event.user, undefined);
+  assert.deepEqual(event.user.emails_sha256, [createHash('sha256').update('ada@example.org').digest('hex')]);
+  assert.doesNotMatch(JSON.stringify(event), /private|@/);
   assert.equal(event.id, curlecEvent(paid).id);
   assert.equal(curlecEvent({ ...paid, event: 'payment.authorized' }), undefined);
   const other = structuredClone(paid);
@@ -23,8 +24,8 @@ test('only confirmed Kommu payments, provider amount and stable retry ID', () =>
   assert.equal(curlecEvent(other), undefined);
 });
 
-test('first rent-to-own payment only and explicit email opt-in', () => {
-  const sub = { paid_count: 1, notes: { ...metadata, openai_email_opt_in: 'yes' } };
+test('first rent-to-own payment only uses submitted email', () => {
+  const sub = { paid_count: 1, notes: metadata };
   const event = { event: 'subscription.charged', created_at: 1760000000, payload: {
     subscription: { entity: sub }, payment: { entity: { ...payment, amount: 217400 } }
   }};
@@ -36,12 +37,24 @@ test('first rent-to-own payment only and explicit email opt-in', () => {
   assert.equal(curlecEvent(event), undefined);
 });
 
+test('missing email and legacy no do not send matching data', () => {
+  const copy = structuredClone(paid);
+  const notes = copy.payload.order.entity.notes;
+  notes.openai_email_opt_in = 'no';
+  assert.equal(curlecEvent(copy).user, undefined);
+  delete notes.openai_email_opt_in;
+  notes.email = '  ';
+  assert.equal(curlecEvent(copy).user, undefined);
+});
+
 test('Stripe delayed payment and completed notification share a single session ID', () => {
-  const session = { id: 'cs_x', metadata, amount_total: 129900, currency: 'usd', mode: 'payment' };
+  const session = { id: 'cs_x', metadata, customer_details: { email: ' Ada@Example.org ' }, amount_total: 129900, currency: 'usd', mode: 'payment' };
   const e = { livemode: true, created: 1760000000, type: 'checkout.session.completed', data: { object: session } };
   assert.equal(stripeEvent(e), undefined);
   session.payment_status = 'paid';
   const event = stripeEvent(e);
+  assert.deepEqual(event.user.emails_sha256, [createHash('sha256').update('ada@example.org').digest('hex')]);
+  assert.doesNotMatch(JSON.stringify(event), /@/);
   assert.deepEqual(event.data, { type: 'contents', amount: 129900, currency: 'USD' });
   e.type = 'checkout.session.async_payment_succeeded';
   assert.equal(stripeEvent(e).id, event.id);
