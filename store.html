@@ -343,6 +343,7 @@ document.addEventListener("DOMContentLoaded", () => {
         {% for item in site.data.products %}
           {% if item.category == category %}
             <div onclick='openModal({
+              sku: "{{ item.sku }}",
               name: "{{ item.name }}",
               prices: {{ item.prices | jsonify }},
               image: "{{ item.image }}",
