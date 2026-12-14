@@ -18,8 +18,9 @@
       const amount = Math.round(Number(line.prices?.[currency] ?? line.prices?.USD) * scale);
       if (!product || !Number.isSafeInteger(quantity) || quantity < 1 ||
           !Number.isSafeInteger(amount) || amount < 0) throw Error('Invalid item');
-      return { id: product.sku, name: product.name, quantity, amount, currency,
-        content_type: 'product', variant_dict: { payment_plan: plan } };
+      // The browser pixel rejects variant_dict. Keep the SKU stable across plans.
+      const name = product.sku === 'ka2' ? product.name + ' (' + plan + ')' : product.name;
+      return { id: product.sku, name, quantity, amount, currency, content_type: 'product' };
     });
     const amount = contents.reduce((sum, item) => sum + item.amount * item.quantity, 0);
     if (Number.isSafeInteger(amount)) measure(event, { type: 'contents', contents, amount, currency });
