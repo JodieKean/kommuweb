@@ -9,6 +9,8 @@ The existing pixel sends page_viewed once per page load and contents_viewed on t
 - Rent-to-own uses deposit plus the first instalment, excluding any unrelated accessory cart. Verify against current promotions. The custom event payment_initiated fires once per checkout page after a valid form opens Razorpay or a Stripe checkout window. Verify the custom event name in Event Stream. An invalid form, failed order request or blocked popup should send nothing. Retry on the same page should not duplicate it. The custom event repeats the checkout line items, currency and subtotal before shipping and subsequent discounts. This measures a handoff, not confirmed payment. Email matching depends on the pixel’s automatic advanced matching and measurement consent settings.
 - Amounts use minor units. Item additions include only the incremental value. No payment amount is inferred from the success page.
 
+Each browser measure call includes an explicit random event_id in the options object. Page, product, checkout and payment milestones are scoped to the current document. Each additional cart action gets a fresh ID even for the same SKU. Transport retries should carry the original ID. Check IDs on outgoing requests when debugging, since Event Stream can show multiple receipts.
+
 ## Payment service deployment
 
 The static site alone cannot report paid orders. Confirm which service handles production traffic at aws.kommu.ai. Deploy the server directory with npm ci or port these handlers to the active payment service if it is a separate Lambda. Keep the current fulfilment and Meta handlers.
