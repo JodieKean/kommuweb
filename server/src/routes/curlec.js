@@ -33,7 +33,6 @@ router.post('/orders', async (req, res) => {
 
     const notes = trimNotes({
       openai_store: 'kommu',
-      openai_email_opt_in: body.openai_email_opt_in === true ? 'yes' : 'no',
       source: body.source || '',
       name: body.name || '',
       email: body.email || '',
@@ -98,7 +97,6 @@ router.post('/subscriptions', async (req, res) => {
 
     const notes = trimNotes({
       openai_store: 'kommu',
-      openai_email_opt_in: body.openai_email_opt_in === true ? 'yes' : 'no',
       harness: body.harness || '',
       promoCode: body.promoCode || '',
       sub_device_price: body.sub_device_price != null ? String(body.sub_device_price) : '',
