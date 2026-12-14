@@ -5,7 +5,7 @@
 The existing pixel sends page_viewed once per page load and contents_viewed on the KA2 overview and purchase pages. In Ads Manager, open Event Stream, select My first pixel and start polling. Test each flow without an ad blocker on staging.
 
 - Add one Second Car Kit in MYR, then press +. Expect two items_added events, each with quantity 1 and amount 36000. Decreasing quantity or replacing a configured KA2 does not add an item.
-- Enter checkout with two KA2 units at RM4,999 and four kits at RM360. Expect one checkout_started with amount 1143800 before shipping and later discounts. Each line has a catalogue SKU, product name, unit amount, currency, quantity and payment_plan in variant_dict. Check that reload and history navigation do not repeat it.
+- Enter checkout with two KA2 units at RM4,999 and four kits at RM360. Expect one checkout_started with amount 1143800 before shipping and later discounts. Each line has a catalogue SKU, product name, unit amount, currency and quantity. The KA2 product name includes the payment plan. Test with the actual browser SDK and check for validation failures before release. Check that reload and history navigation do not repeat it.
 - Rent-to-own uses deposit plus the first instalment, excluding any unrelated accessory cart. Verify against current promotions. No separate form submission event is sent.
 - Amounts use minor units. Item additions include only the incremental value. No payment amount is inferred from the success page.
 
