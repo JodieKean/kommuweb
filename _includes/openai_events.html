@@ -7,7 +7,7 @@
   function measure(event, data) {
     try { window.oaiq?.('measure', event, data); } catch (_) { /* optional analytics */ }
   }
-  function commerce(event, lines, currency, plan) {
+  function commerceData(lines, currency, plan) {
     if (!lines.length) return;
     const scale = 10 ** new Intl.NumberFormat('en', {
       style: 'currency', currency
@@ -23,17 +23,20 @@
       return { id: product.sku, name, quantity, amount, currency, content_type: 'product' };
     });
     const amount = contents.reduce((sum, item) => sum + item.amount * item.quantity, 0);
-    if (Number.isSafeInteger(amount)) measure(event, { type: 'contents', contents, amount, currency });
+    if (Number.isSafeInteger(amount)) return { contents, amount, currency };
   }
   window.KommuAds = {
     added(item, quantity) {
       try {
         const currency = getCurrencyCode(localStorage.getItem('preferredLocale') || 'en-US');
-        commerce('items_added', [{ ...item, quantity }], currency, 'one-off');
+        const data = commerceData([{ ...item, quantity }], currency, 'one-off');
+        if (data) measure('items_added', { type: 'contents', ...data });
       } catch (_) { /* Never interrupt cart operations. */ }
     },
-    checkout(lines, currency, plan) {
-      commerce('checkout_started', lines, currency, plan);
+    checkout(lines, currency, plan, isEntry = true) {
+      const data = commerceData(lines, currency, plan);
+      if (isEntry && data) measure('checkout_started', { type: 'contents', ...data });
+      return data;
     }
   };
   const page = {{ page.name | jsonify }};
