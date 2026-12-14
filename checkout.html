@@ -109,6 +109,10 @@ title: Checkout
         <label for="checkoutEmail" class="block h5 font-bold text-gray mb-1">Email</label>
         <input id="checkoutEmail" type="email" class="w-full fillform-black border-1 btn-border-gray px-4 py-2 rounded-checkoutform" aria-describedby="checkoutEmailError" required>
         <p id="checkoutEmailError" class="text-red-400 text-sm mt-1" hidden>Please enter a valid email address.</p>
+        <label class="block text-sm text-gray mt-2">
+          <input type="checkbox" id="openaiMatch" autocomplete="off">
+          Allow Kommu to share a hashed copy of my email with OpenAI to measure ads for this purchase (optional).
+        </label>
       </div>
       <div>
         <label for="checkoutMobile" class="block h5 font-bold text-gray mb-1">Contact number</label>
@@ -481,9 +485,15 @@ title: Checkout
       const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
       const hasSelection = modeParam === 'product' && isFromProduct && selections?.payment;
       const hasCart = modeParam === 'cart' && Array.isArray(cartItems) && cartItems.length > 0;
-      if ((hasSelection || hasCart) && (!navigation || navigation.type === 'navigate') &&
-          typeof window.oaiq === 'function') {
-        window.oaiq('measure', 'checkout_started', { type: 'contents' });
+      if (!navigation || navigation.type === 'navigate') {
+        if (hasCart) {
+          window.KommuAds?.checkout(cartItems, currency, 'one-off');
+        } else if (hasSelection && /rent-to-own/i.test(selections.payment)) {
+          const { deposit, deviceMonthly } = computePricingForSelections(selections);
+          const initial = Number(deposit || 0) + Number(deviceMonthly || 0);
+          window.KommuAds?.checkout([{ sku: 'ka2', quantity: 1, prices: { [currency]: initial } }],
+            currency, 'rent-to-own');
+        }
       }
     } catch (_) {
       // Pixel may be blocked.
@@ -977,7 +987,9 @@ async function checkoutSubmit() {
 
   KommuCheckout.setCustomerName(name);
 
+  const allowEmailMatch = document.getElementById('openaiMatch')?.checked === true;
   function appendMetaFields(target) {
+    target.openai_email_opt_in = allowEmailMatch;
     if (!window.KommuMeta) return target;
     var checkoutCurrency = useSubscription || useRazorpayOrder ? 'MYR' : (currency || 'MYR');
     var checkoutTotal = devicePrice + ship;
@@ -1146,6 +1158,8 @@ async function checkoutSubmit() {
     otpParams.append("items", JSON.stringify(lineItems));
   }
 
+  otpParams.set('openai_store', 'kommu');
+  otpParams.set('openai_email_opt_in', allowEmailMatch ? 'yes' : 'no');
   appendMetaFields({});
   otpParams.set('meta_event_id', sessionStorage.getItem('meta_purchase_event_id') || '');
   otpParams.set('meta_fbp', window.KommuMeta ? KommuMeta.getFbp() : '');

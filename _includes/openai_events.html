@@ -1,0 +1,55 @@
+<script>
+(() => {
+  // Only send catalogue fields. Cart selections can contain customer input.
+  const catalog = [{% for item in site.data.products %}{name: {{ item.name | jsonify }}, sku: {{ item.sku | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}].map(({ name, sku }) => ({
+    name: sku === 'ka2' ? 'KommuAssist 2' : name, sku
+  }));
+  function measure(event, data) {
+    try { window.oaiq?.('measure', event, data); } catch (_) { /* optional analytics */ }
+  }
+  function commerce(event, lines, currency, plan) {
+    if (!lines.length) return;
+    const scale = 10 ** new Intl.NumberFormat('en', {
+      style: 'currency', currency
+    }).resolvedOptions().maximumFractionDigits;
+    const contents = lines.map(line => {
+      const product = catalog.find(p => p.sku === line.sku || p.name === line.name);
+      const quantity = Number(line.quantity ?? 1);
+      const amount = Math.round(Number(line.prices?.[currency] ?? line.prices?.USD) * scale);
+      if (!product || !Number.isSafeInteger(quantity) || quantity < 1 ||
+          !Number.isSafeInteger(amount) || amount < 0) throw Error('Invalid item');
+      return { id: product.sku, name: product.name, quantity, amount, currency,
+        content_type: 'product', variant_dict: { payment_plan: plan } };
+    });
+    const amount = contents.reduce((sum, item) => sum + item.amount * item.quantity, 0);
+    if (Number.isSafeInteger(amount)) measure(event, { type: 'contents', contents, amount, currency });
+  }
+  window.KommuAds = {
+    added(item, quantity) {
+      try {
+        const currency = getCurrencyCode(localStorage.getItem('preferredLocale') || 'en-US');
+        commerce('items_added', [{ ...item, quantity }], currency, 'one-off');
+      } catch (_) { /* Never interrupt cart operations. */ }
+    },
+    checkout(lines, currency, plan) {
+      commerce('checkout_started', lines, currency, plan);
+    }
+  };
+  const page = {{ page.name | jsonify }};
+  // The legacy one-off product entry redirects immediately to the cart.
+  if (page === 'checkout.html') {
+    try {
+      const params = new URLSearchParams(location.search);
+      const selection = JSON.parse(sessionStorage.getItem('checkoutSelections') || 'null');
+      if ((params.get('mode') || params.get('src')) === 'product' && selection &&
+          !/rent-to-own/i.test(selection.payment || '')) return;
+    } catch (_) {}
+  }
+  measure('page_viewed', { type: 'contents', contents: [{ id: {{ page.url | jsonify }}, content_type: 'page' }] });
+  if (page === 'ka2.html' || page === 'product.html') {
+    measure('contents_viewed', { type: 'contents', contents: [
+      { id: 'ka2', name: 'KommuAssist 2', content_type: 'product', quantity: 1 }
+    ] });
+  }
+})();
+</script>

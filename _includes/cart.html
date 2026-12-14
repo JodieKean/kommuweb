@@ -64,6 +64,7 @@
       cart.push(toStore);
     }
     localStorage.setItem('cart', JSON.stringify(cart));
+    window.KommuAds?.added(product, 1);
     renderCart();
     updateCartCount();
     openCart();
@@ -82,6 +83,7 @@
     if (newQty >= 1) {
       cart[index].quantity = newQty;
       localStorage.setItem('cart', JSON.stringify(cart));
+      if (change > 0) window.KommuAds?.added(cart[index], change);
       renderCart();
       updateCartCount();
     }
@@ -294,6 +296,7 @@
     if (idx >= 0) cart[idx] = line;
     else cart.unshift(line);
     localStorage.setItem('cart', JSON.stringify(cart));
+    if (idx < 0) window.KommuAds?.added(line, 1);
     renderCart();
     updateCartCount();
   }

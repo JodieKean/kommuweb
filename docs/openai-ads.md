@@ -1,0 +1,25 @@
+# Kommu conversion tracking
+
+## Browser checks
+
+The existing pixel sends page_viewed once per page load and contents_viewed on the KA2 overview and purchase pages. In Ads Manager, open Event Stream, select My first pixel and start polling. Test each flow without an ad blocker on staging.
+
+- Add one Second Car Kit in MYR, then press +. Expect two items_added events, each with quantity 1 and amount 36000. Decreasing quantity or replacing a configured KA2 does not add an item.
+- Enter checkout with two KA2 units at RM4,999 and four kits at RM360. Expect one checkout_started with amount 1143800 before shipping and later discounts. Each line has a catalogue SKU, product name, unit amount, currency, quantity and payment_plan in variant_dict. Check that reload and history navigation do not repeat it.
+- Rent-to-own uses deposit plus the first instalment, excluding any unrelated accessory cart. Verify against current promotions. No separate form submission event is sent.
+- Amounts use minor units. Item additions include only the incremental value. No payment amount is inferred from the success page.
+
+## Payment service deployment
+
+The static site alone cannot report paid orders. Confirm which service handles production traffic at aws.kommu.ai. Deploy the server directory with npm ci or port these handlers to the active payment service if it is a separate Lambda. Keep the current fulfilment and Meta handlers.
+
+1. In Ads Manager create a Conversions API key for My first pixel. Store OPENAI_ADS_CONVERSION_KEY only in the backend secret manager. Start with OPENAI_ADS_VALIDATE_ONLY=true. Never commit secrets or put them in the Jekyll build.
+2. Subscribe the signed Razorpay endpoint /curlec/webhook to order.paid and subscription.charged. Configure RAZORPAY_WEBHOOK_SECRET. The order and subscription creation services must set notes.openai_store to kommu, notes.openai_email_opt_in to yes only on explicit opt-in, and retain the submitted email in existing notes for matching. Use the initial captured payment only. Verify the provider includes the deposit in this charge before interpreting it as total initial revenue.
+3. The Stripe session creator at /stripe/checkout is outside this repo. For Kommu checkouts set session metadata.openai_store to kommu and metadata.openai_email_opt_in to yes only when the incoming openai_email_opt_in equals yes, otherwise no. Use the checkout email on the session. Register /stripe/ads-webhook for checkout.session.completed and checkout.session.async_payment_succeeded and set STRIPE_ADS_WEBHOOK_SECRET to this endpoint's signing secret. Preserve the raw request bytes at both endpoints.
+4. Run npm test in server. Send signed test-mode notifications with validation enabled. Verify HTTP success and delivery to the validation endpoint. Test failed payments, repeats, and both email choices. The sender uses a stable payment or session ID for retries. Missing conversion key disables delivery. A failed API request asks the payment provider to retry.
+5. Use live webhook secrets in production, exclude test-mode notifications, and set OPENAI_ADS_VALIDATE_ONLY=false only after validation. Check one genuine payment in Event Stream and reconcile it to the provider amount. A received event does not establish ad attribution.
+6. Configure the reporting events in Ads Manager if needed. Review the existing automatic advanced matching setting separately. The optional email checkbox controls only this server integration. If relying solely on explicit email opt-in, disable automatic advanced matching before rollout and apply the site's measurement consent choices to the pixel and backend.
+
+No customer names, addresses, ICs, vehicle selections or raw emails are added to OpenAI event data. The backend trims and lowercases the opted-in email and hashes it with SHA-256. Purchases without an identifier may have limited attribution.
+
+[Pixel reference](https://developers.openai.com/ads/measurement-pixel) · [Conversions API](https://developers.openai.com/ads/conversions-api)

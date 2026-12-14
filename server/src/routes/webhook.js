@@ -1,3 +1,4 @@
+const { curlecEvent, acknowledge } = require('../lib/openai-ads');
 const { verifyWebhookSignature } = require('../lib/razorpay');
 
 module.exports = function razorpayWebhook(req, res) {
@@ -19,5 +20,5 @@ module.exports = function razorpayWebhook(req, res) {
 
   console.info('Razorpay webhook', event.event);
 
-  res.json({ status: 'ok' });
+  return acknowledge(curlecEvent(event), res);
 };

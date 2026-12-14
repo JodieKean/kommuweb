@@ -29,6 +29,7 @@ app.post(
   express.raw({ type: 'application/json' }),
   require('./routes/webhook')
 );
+app.post('/stripe/ads-webhook', express.raw({ type: 'application/json' }), require('./routes/stripe-ads'));
 app.use(express.json());
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
