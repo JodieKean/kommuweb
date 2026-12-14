@@ -475,6 +475,20 @@ title: Checkout
       selections = JSON.parse(selectionsRaw);
     }
 
+    // After the one-off product redirect, count checkout entry only once.
+    // Never send checkout form fields or let analytics interrupt payment.
+    try {
+      const navigation = window.performance?.getEntriesByType?.('navigation')?.[0];
+      const hasSelection = modeParam === 'product' && isFromProduct && selections?.payment;
+      const hasCart = modeParam === 'cart' && Array.isArray(cartItems) && cartItems.length > 0;
+      if ((hasSelection || hasCart) && (!navigation || navigation.type === 'navigate') &&
+          typeof window.oaiq === 'function') {
+        window.oaiq('measure', 'checkout_started', { type: 'contents' });
+      }
+    } catch (_) {
+      // Pixel may be blocked.
+    }
+
     // When coming from product page in a non-MYR currency (e.g., USD),
     // force dropdown selections to options that are allowed for USD:
     //  - Payment: One-off purchase only (no RTO)
