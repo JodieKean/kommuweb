@@ -1,11 +1,35 @@
 <script>
 (() => {
+  if (window.KommuAds) return; // Avoid registering the same page twice.
   // Only send catalogue fields. Cart selections can contain customer input.
   const catalog = [{% for item in site.data.products %}{name: {{ item.name | jsonify }}, sku: {{ item.sku | jsonify }}}{% unless forloop.last %},{% endunless %}{% endfor %}].map(({ name, sku }) => ({
     name: sku === 'ka2' ? 'KommuAssist 2' : name, sku
   }));
-  function measure(event, data) {
-    try { window.oaiq?.('measure', event, data); } catch (_) { /* optional analytics */ }
+  function newEventId() {
+    if (window.crypto.randomUUID) return window.crypto.randomUUID();
+    const bytes = window.crypto.getRandomValues(new Uint8Array(16));
+    return Array.from(bytes, byte => byte.toString(16).padStart(2, '0')).join('');
+  }
+
+  // These milestones occur once per page. Each cart addition is a separate action.
+  const pageEvents = new Map();
+  function measure(event, data, customName) {
+    if (typeof window.oaiq !== 'function') return;
+    const key = customName || event;
+    const once = event !== 'items_added';
+    let action = pageEvents.get(key);
+    if (action?.sent) return;
+    try {
+      action ??= { id: newEventId() };
+      if (once) pageEvents.set(key, action);
+      const options = { event_id: action.id };
+      if (customName) options.custom_event_name = customName;
+      action.sent = true;
+      window.oaiq('measure', event, data, options);
+    } catch (_) {
+      // A later attempt for the same milestone must reuse its original ID.
+      if (action) action.sent = false;
+    }
   }
   function commerceData(lines, currency, plan) {
     if (!lines.length) return;
@@ -26,6 +50,9 @@
     if (Number.isSafeInteger(amount)) return { contents, amount, currency };
   }
   window.KommuAds = {
+    paymentInitiated(data) {
+      measure('custom', { type: 'custom', ...data }, 'payment_initiated');
+    },
     added(item, quantity) {
       try {
         const currency = getCurrencyCode(localStorage.getItem('preferredLocale') || 'en-US');
