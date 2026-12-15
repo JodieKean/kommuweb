@@ -992,6 +992,11 @@ async function checkoutSubmit() {
 
   KommuCheckout.setCustomerName(name);
 
+  function appendCheckoutAttribution(target) {
+    Object.assign(target, window.KommuAds?.checkoutAttribution?.() || { openai_store: 'kommu' });
+    return appendMetaFields(target);
+  }
+
   function appendMetaFields(target) {
     if (!window.KommuMeta) return target;
     var checkoutCurrency = useSubscription || useRazorpayOrder ? 'MYR' : (currency || 'MYR');
@@ -1014,7 +1019,7 @@ async function checkoutSubmit() {
     const btn = document.getElementById('checkoutBtn');
     if (btn) { btn.disabled = true; btn.textContent = 'Opening payment…'; }
     try {
-      await KommuCheckout.payWithSubscription(appendMetaFields({
+      await KommuCheckout.payWithSubscription(appendCheckoutAttribution({
         plan_id: subscriptionId,
         total_count: duration,
         deposit: depositAmount,
@@ -1054,7 +1059,7 @@ async function checkoutSubmit() {
     const harness = fromProduct
       ? (selections.model || '')
       : (ka2 ? (ka2.selection || ka2Meta.model || '') : '');
-    const orderBody = appendMetaFields({
+    const orderBody = appendCheckoutAttribution({
       source: fromProduct ? 'product' : 'cart',
       name,
       ic,
@@ -1137,8 +1142,7 @@ async function checkoutSubmit() {
     deviceprice:  devicePrice.toFixed(2),
     shippingrate: ship.toFixed(2),
     amount:       total.toFixed(2),
-    promoCode,
-    openai_store: 'kommu'
+    promoCode
   };
   if (!fromProduct && cartItems.length) {
     stripeBody.items = cartItems.map(i => ({
@@ -1160,7 +1164,7 @@ async function checkoutSubmit() {
 
   stripeCheckoutPending = true;
   try {
-    const url = await KommuCheckout.createStripeCheckout(appendMetaFields(stripeBody));
+    const url = await KommuCheckout.createStripeCheckout(appendCheckoutAttribution(stripeBody));
     trackPaymentInitiated();
     window.location.assign(url);
   } catch (err) {

@@ -50,6 +50,20 @@
     if (Number.isSafeInteger(amount)) return { contents, amount, currency };
   }
   window.KommuAds = {
+    checkoutAttribution() {
+      const attribution = { openai_store: 'kommu' };
+      try {
+        // The Pixel sets these first-party references and clears them on opt-out.
+        const cookies = document.cookie.split(';').map(cookie => cookie.trim());
+        for (const [name, field] of [['__oppref', 'openai_oppref'], ['__obref', 'openai_obref']]) {
+          const cookie = cookies.find(value => value.startsWith(name + '='));
+          if (!cookie) continue;
+          const value = decodeURIComponent(cookie.slice(name.length + 1));
+          if (value) attribution[field] = value;
+        }
+      } catch (_) { /* Measurement must never interrupt checkout. */ }
+      return attribution;
+    },
     paymentInitiated(data) {
       measure('custom', { type: 'custom', ...data }, 'payment_initiated');
     },
