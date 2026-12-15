@@ -200,6 +200,17 @@
     }
   }
 
+  async function createStripeCheckout(payload) {
+    showCheckoutLoading('Preparing Stripe checkout…');
+    try {
+      const created = await postJson('/stripe/checkout', payload);
+      if (!created.url) throw new Error('Stripe checkout URL is missing');
+      return created.url;
+    } finally {
+      hideCheckoutLoading();
+    }
+  }
+
   async function verifyOnServer(paymentIds) {
     const res = await postJson('/curlec/verify', paymentIds);
     return res.valid === true;
@@ -220,6 +231,7 @@
     setCustomerName,
     payWithOrder,
     payWithSubscription,
+    createStripeCheckout,
     verifyOnServer,
     redirectAfterHandler,
     showCheckoutLoading,

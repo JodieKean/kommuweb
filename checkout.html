@@ -883,9 +883,9 @@ title: Checkout
   });
 
 
-const stripeUrl = "https://aws.kommu.ai/stripe/checkout?";
 const RAZORPAY_SUB_PROVIDERS = ['razorpay-subscription', 'curlec-sub'];
 const RAZORPAY_ORDER_PROVIDERS = ['razorpay-order', 'curlec-otp'];
+let stripeCheckoutPending = false;
 
 // Helper: Smoothly scroll to a field with offset for sticky headers
 function __scrollToField(el){
@@ -1106,9 +1106,10 @@ async function checkoutSubmit() {
     return;
   }
 
-  // Stripe (non-MYR) — redirect flow unchanged
+  if (plan.provider !== 'stripe' || stripeCheckoutPending) return;
+
+  // Create the Stripe session through AWS before redirecting to hosted checkout.
   const total = devicePrice + ship;
-  let lineItems;
 
   const cartItems = JSON.parse(localStorage.getItem("cart")) || [];
   const ka2 = cartItems.find(i => i && i.sku === 'ka2');
@@ -1120,59 +1121,52 @@ async function checkoutSubmit() {
     ? (selections.model || "")
     : (ka2 ? (ka2.selection || ka2Meta.model || "") : "");
 
-  const otpParams = new URLSearchParams({
+  const stripeBody = {
+    source: fromProduct ? 'product' : 'cart',
     name,
-    ic,
     email,
     mobile,
     address1: addr1,
     address2: addr2,
     postcode,
     country: entry.name || country,
+    country_code: country,
     currency: (currency || 'MYR'),
     harness,
     installation: installationValue,
     deviceprice:  devicePrice.toFixed(2),
     shippingrate: ship.toFixed(2),
     amount:       total.toFixed(2),
-    promoCode
-  });
-  if (fromProduct) {
-    const deviceProps = {
-      sim:     selections.sim || "",
-      tradeIn: selections.tradeIn || ""
-    };
-    otpParams.append("deviceProperties", JSON.stringify(deviceProps));
-  } else {
-    lineItems = cartItems.map(i => ({
+    promoCode,
+    openai_store: 'kommu'
+  };
+  if (!fromProduct && cartItems.length) {
+    stripeBody.items = cartItems.map(i => ({
       name:      i.name,
+      sku:       i.sku || '',
+      ka2:       i.ka2 || null,
       quantity:  i.quantity || 1,
       unitPrice: (i.prices[currency]||i.prices.USD||0).toFixed(2),
       subcategory: i.selection
     }));
-    if (ka2) {
-      otpParams.append("deviceProperties", JSON.stringify({
-        sim: ka2Meta.sim || "",
-        tradeIn: ka2Meta.tradeIn || ""
-      }));
-    }
   }
-  if (lineItems && lineItems.length) {
-    otpParams.append("items", JSON.stringify(lineItems));
+  if (fromProduct || ka2) {
+    const options = fromProduct ? selections : ka2Meta;
+    stripeBody.deviceProperties = JSON.stringify({
+      sim: options.sim || '',
+      tradeIn: options.tradeIn || ''
+    });
   }
 
-  otpParams.set('openai_store', 'kommu');
-  appendMetaFields({});
-  otpParams.set('meta_event_id', sessionStorage.getItem('meta_purchase_event_id') || '');
-  otpParams.set('meta_fbp', window.KommuMeta ? KommuMeta.getFbp() : '');
-  otpParams.set('meta_fbc', window.KommuMeta ? KommuMeta.getFbc() : '');
-  otpParams.set('meta_source_url', window.location.href);
-
-  let targetUrl = stripeUrl;
-  if (plan.provider === 'stripe') {
-    // stripeUrl already ends with "?" — do not add another or "name" (first param) is dropped
-    const paymentWindow = window.open(targetUrl + otpParams.toString(), '_blank');
-    if (paymentWindow) trackPaymentInitiated();
+  stripeCheckoutPending = true;
+  try {
+    const url = await KommuCheckout.createStripeCheckout(appendMetaFields(stripeBody));
+    trackPaymentInitiated();
+    window.location.assign(url);
+  } catch (err) {
+    alert(err.message || 'Could not start Stripe checkout. Please try again.');
+  } finally {
+    stripeCheckoutPending = false;
   }
 }
 
